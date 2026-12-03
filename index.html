@@ -1,111 +1,312 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Convert Minecraft skins into 3D schematic files. Upload a skin or fetch from any username to create statues with customizable blocks. Compatible with Litematica, WorldEdit, and MCEdit.">
-	<meta name="keywords" content="minecraft, skin converter, schematic, statue, litematica, worldedit, mcedit, minecraft skin, 3d model, minecraft tools, skin to statue, minecraft builder">
-	<meta name="author" content="Hybridious">
-	<meta name="robots" content="index, follow">
-	<meta name="language" content="English">
-	<meta name="revisit-after" content="7 days">
-    <title>Statuefication - Hybridious</title>
-    <link rel="stylesheet" href="styles.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skin to Statue — Hybridious</title>
+<meta name="description" content="Turn any Minecraft skin into a block statue. Pick your own blocks, preview the statue in 3D, then export to Litematica, WorldEdit or MCEdit.">
+<meta name="keywords" content="minecraft, skin to statue, schematic, litematica, worldedit, mcedit, litematic, schem, voxel, minecraft builder, skin converter">
+<meta name="author" content="Hybridious">
+<meta name="robots" content="index, follow">
+<meta property="og:title" content="Skin to Statue">
+<meta property="og:description" content="Turn any Minecraft skin into a block statue you can paste into your world.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="container">
-        <h1>Skin to Statue</h1>
-        <p class="subtitle">Convert Minecraft skins into 3D schematic files</p>
 
-        <div class="upload-area" id="uploadArea" role="button" tabindex="0" aria-label="Upload skin file. Press Enter or Space to browse files">
-            <div class="upload-icon" aria-hidden="true">↑</div>
-            <p><strong>Upload skin file</strong></p>
-            <p>Drag and drop or click to browse (64x64 or 64x32 PNG)</p>
-            <input type="file" id="fileInput" accept="image/png" aria-label="Select Minecraft skin file">
+<header class="masthead">
+  <h1>Skin to Statue</h1>
+  <p class="lede">Load a skin, choose what it should be built from, and take away a schematic you can paste straight into your world.</p>
+</header>
+
+<main class="workspace">
+
+  <!-- ══ controls ══════════════════════════════════════════════════ -->
+  <div class="controls">
+
+    <section class="panel" aria-labelledby="h-source">
+      <div class="panel-head">
+        <span class="slot" aria-hidden="true">1</span>
+        <h2 id="h-source">Skin</h2>
+      </div>
+
+      <div class="drop" id="uploadArea" role="button" tabindex="0"
+           aria-label="Upload a skin file. Press Enter to browse.">
+        <strong>Drop a skin here</strong>
+        <span>or click to browse — 64×64 or 64×32 PNG</span>
+        <input type="file" id="fileInput" accept="image/png">
+      </div>
+
+      <div class="or"><span>or</span></div>
+
+      <label class="field-label" for="usernameInput">Look up a skin</label>
+      <div class="row">
+        <input type="text" id="usernameInput" class="text-input"
+               placeholder="Username, UUID or skin URL"
+               autocomplete="off" spellcheck="false">
+        <button type="button" id="fetchBtn" class="btn">Fetch</button>
+      </div>
+      <p class="hint">Mojang limits username lookups, so they fail often even for real players. A UUID
+        always works — <a href="https://namemc.com" target="_blank" rel="noopener">NameMC</a> will give
+        you one. A <span class="mono">textures.minecraft.net</span> link works too.</p>
+
+      <div class="skin-strip" id="skinStrip" hidden>
+        <canvas id="skinCanvas" width="64" height="64" aria-label="Loaded skin texture"></canvas>
+        <div class="skin-meta">
+          <p id="skinName">—</p>
+          <p class="muted" id="skinInfo">—</p>
+        </div>
+        <button type="button" id="clearSkin" class="btn btn-quiet">Remove</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-shape">
+      <div class="panel-head">
+        <span class="slot" aria-hidden="true">2</span>
+        <h2 id="h-shape">Shape</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="field-label" for="pose">Build</label>
+          <select id="pose" class="select">
+            <option value="full" selected>Whole body</option>
+            <option value="walk">Whole body, walking</option>
+            <option value="tpose">Whole body, arms out</option>
+            <option value="bust">Head and torso</option>
+            <option value="head">Head only</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="modelType">Arms</label>
+          <select id="modelType" class="select">
+            <option value="auto" selected>Detect from skin</option>
+            <option value="classic">Wide (Steve)</option>
+            <option value="slim">Slim (Alex)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="outerLayer">Second skin layer</label>
+        <select id="outerLayer" class="select">
+          <option value="blend" selected>Paint onto the surface</option>
+          <option value="off">Ignore it</option>
+          <option value="shell">Build it one block proud</option>
+        </select>
+        <p class="hint" id="outerHint">Hats, jackets and sleeves become part of the statue's surface instead of a
+          second box floating around it.</p>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="scale">
+          Size <output id="scaleOut" class="num">1×</output>
+        </label>
+        <input type="range" id="scale" class="range" min="1" max="8" step="1" value="1">
+        <p class="hint" id="scaleHint">One block per skin pixel.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="field-label" for="facing">Faces</label>
+          <select id="facing" class="select">
+            <option value="0" selected>South</option>
+            <option value="1">East</option>
+            <option value="2">North</option>
+            <option value="3">West</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="hollowSel">Interior</label>
+          <select id="hollowSel" class="select">
+            <option value="1" selected>Hollow</option>
+            <option value="0">Filled</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="handsPanel" aria-labelledby="h-hands">
+      <div class="panel-head">
+        <span class="slot" aria-hidden="true">3</span>
+        <h2 id="h-hands">In hand</h2>
+        <span class="tally" id="handsTally">nothing held</span>
+      </div>
+
+      <p class="hint hint-top">Pick something from the list, or bring your own texture. It is built one block
+        per texel and held the way the game holds it — gripped at the handle, pointing forward and up.</p>
+
+      <div class="hands">
+        <div class="hand">
+          <div class="hand-top">
+            <span class="hand-name">Right hand</span>
+            <button type="button" id="clearRight" class="hand-clear" hidden>Remove</button>
+          </div>
+          <button type="button" class="item-slot" id="slotRight"
+                  aria-label="Choose an item for the right hand">
+            <canvas id="thumbRight" width="16" height="16" hidden></canvas>
+            <span class="item-name" id="nameRight">Choose an item</span>
+          </button>
+          <button type="button" class="item-upload" id="uploadRight">Use my own PNG</button>
+          <input type="file" id="fileRight" accept="image/png" hidden>
+          <label class="field-label" for="angleRight">Angle <output class="num" id="angleOutRight">0&deg;</output></label>
+          <input type="range" class="range" id="angleRight" min="-90" max="90" step="5" value="0">
+          <label class="check"><input type="checkbox" id="mirrorRight"> Point the other way</label>
         </div>
 
-        <div class="divider">
-            <span>OR</span>
+        <div class="hand">
+          <div class="hand-top">
+            <span class="hand-name">Left hand</span>
+            <button type="button" id="clearLeft" class="hand-clear" hidden>Remove</button>
+          </div>
+          <button type="button" class="item-slot" id="slotLeft"
+                  aria-label="Choose an item for the left hand">
+            <canvas id="thumbLeft" width="16" height="16" hidden></canvas>
+            <span class="item-name" id="nameLeft">Choose an item</span>
+          </button>
+          <button type="button" class="item-upload" id="uploadLeft">Use my own PNG</button>
+          <input type="file" id="fileLeft" accept="image/png" hidden>
+          <label class="field-label" for="angleLeft">Angle <output class="num" id="angleOutLeft">0&deg;</output></label>
+          <input type="range" class="range" id="angleLeft" min="-90" max="90" step="5" value="0">
+          <label class="check"><input type="checkbox" id="mirrorLeft"> Point the other way</label>
         </div>
+      </div>
 
-        <div class="username-section">
-            <label for="usernameInput" style="display: block; margin-bottom: 12px; color: #e6edf3; font-weight: 600; font-size: 15px;">
-                Fetch from Minecraft username:
-            </label>
-            <div class="username-input-group">
-                <input 
-                    type="text" 
-                    id="usernameInput" 
-                    placeholder="Enter username (e.g. Notch)"
-                    aria-label="Minecraft username"
-                    aria-describedby="username-desc"
-                >
-                <button id="fetchBtn" class="fetch-btn" aria-label="Fetch skin from username">
-                    Fetch Skin
-                </button>
-            </div>
-            <span id="username-desc" style="display: none;">Enter a Minecraft username to automatically download their skin</span>
+      <div class="picker" id="itemPicker" hidden>
+        <div class="picker-top">
+          <span class="picker-for" id="pickerFor">Right hand</span>
+          <input type="search" id="itemSearch" class="text-input" placeholder="Search items"
+                 autocomplete="off" aria-label="Search items">
+          <button type="button" id="pickerClose" class="btn btn-icon">Close</button>
         </div>
+        <div class="picker-grid" id="itemGrid"></div>
+        <p class="no-results" id="itemNone" hidden>Nothing matches that.</p>
+      </div>
 
-        <div class="preview-section" id="previewSection" aria-label="Skin preview">
-            <h3>Preview:</h3>
-            <canvas id="preview" width="256" height="256" role="img" aria-label="Uploaded Minecraft skin preview"></canvas>
+      <p class="hint" id="handsNote" hidden>A head on its own has no hands to hold anything.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-blocks">
+      <div class="panel-head">
+        <span class="slot" aria-hidden="true">4</span>
+        <h2 id="h-blocks">Blocks</h2>
+        <span class="tally" id="paletteCount">0 blocks</span>
+      </div>
+
+      <div class="chips" id="presetChips" role="group" aria-label="Palette presets"></div>
+
+      <p class="hint hint-top">One row per colour. Every block on a row is a stand-in for that shade, so
+        turning off the ones you don't want is how you control what gets built.</p>
+
+      <div class="row">
+        <input type="search" id="blockSearch" class="text-input" placeholder="Search blocks"
+               autocomplete="off" aria-label="Search blocks">
+        <select id="mcVersion" class="select select-sm" aria-label="Target Minecraft version"></select>
+      </div>
+
+      <div class="row row-tight">
+        <button type="button" id="thinBtn" class="btn btn-wide">Keep one block per colour</button>
+        <button type="button" id="clearBlocks" class="btn">Clear all</button>
+      </div>
+
+      <div class="colour-rows" id="blockList"></div>
+
+      <div class="field">
+        <label class="field-label" for="dither">Colour blending</label>
+        <select id="dither" class="select">
+          <option value="0" selected>Off — flat colour areas</option>
+          <option value="0.45">Light — soften hard steps</option>
+          <option value="0.85">Full — mix blocks to fake extra shades</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="gravity">Falling blocks</label>
+        <select id="gravity" class="select">
+          <option value="fix" selected>Swap any that would fall</option>
+          <option value="exclude">Never use them</option>
+          <option value="allow">Place them anyway</option>
+        </select>
+        <p class="hint" id="gravityHint"></p>
+        <p class="hint" id="gravityNote" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-export">
+      <div class="panel-head">
+        <span class="slot" aria-hidden="true">5</span>
+        <h2 id="h-export">Export</h2>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="format">File format</label>
+        <select id="format" class="select">
+          <option value="litematic" selected>.litematic — Litematica, 1.13+</option>
+          <option value="schem">.schem — WorldEdit, 1.13+</option>
+          <option value="schematic">.schematic — MCEdit / WorldEdit 1.12.2</option>
+        </select>
+        <p class="hint" id="formatHint">Drop it in <span class="mono">.minecraft/schematics</span> and load it from
+          the Litematica menu.</p>
+      </div>
+
+      <button type="button" id="downloadBtn" class="btn btn-primary" disabled>Download schematic</button>
+      <button type="button" id="materialBtn" class="btn btn-quiet" disabled>Download material list</button>
+
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+
+  <!-- ══ stage ═════════════════════════════════════════════════════ -->
+  <div class="stage">
+    <div class="stage-inner">
+      <div class="viewport">
+        <canvas id="preview" tabindex="0" aria-label="3D preview of the statue. Drag to rotate."></canvas>
+        <div class="empty" id="emptyState">
+          <p>No skin loaded</p>
+          <span>Drop a PNG on the left, or fetch one by username.</span>
         </div>
-
-        <div class="options">
-            <div class="option-group">
-                <label for="scale">Scale multiplier (1-5):</label>
-                <input type="number" id="scale" min="1" max="5" value="1" aria-describedby="scale-desc">
-                <span id="scale-desc" style="display: none;">Choose a number between 1 and 5 to multiply the statue size</span>
-            </div>
-
-            <div class="option-group" role="group" aria-labelledby="block-types-label">
-                <label id="block-types-label">Block types:</label>
-                <div class="checkbox-group">
-                    <div class="checkbox-item">
-                        <input type="checkbox" id="useConcrete" checked aria-describedby="concrete-desc">
-                        <label for="useConcrete">Concrete</label>
-                        <span id="concrete-desc" style="display: none;">Bright, vibrant colored blocks</span>
-                    </div>
-                    <div class="checkbox-item">
-                        <input type="checkbox" id="useWool" checked aria-describedby="wool-desc">
-                        <label for="useWool">Wool</label>
-                        <span id="wool-desc" style="display: none;">Soft, matte textured blocks</span>
-                    </div>
-                    <div class="checkbox-item">
-                        <input type="checkbox" id="useTerracotta" checked aria-describedby="terracotta-desc">
-                        <label for="useTerracotta">Terracotta</label>
-                        <span id="terracotta-desc" style="display: none;">Earthy, darker toned blocks</span>
-                    </div>
-                    <div class="checkbox-item">
-                        <input type="checkbox" id="useGlass" aria-describedby="glass-desc">
-                        <label for="useGlass">Stained Glass</label>
-                        <span id="glass-desc" style="display: none;">Translucent, luminous blocks</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="option-group" role="group" aria-labelledby="layer-options-label">
-                <label id="layer-options-label">Additional options:</label>
-                <div class="checkbox-item" style="width: 100%;">
-                    <input type="checkbox" id="useOuterLayer" aria-describedby="outer-layer-desc">
-                    <label for="useOuterLayer">Include outer layer</label>
-                    <span id="outer-layer-desc" style="display: none;">Adds second layer for hats, jackets, and clothing</span>
-                </div>
-            </div>
+        <div class="viewport-tools">
+          <button type="button" id="spinBtn" class="btn btn-icon" aria-pressed="true" title="Pause rotation">Pause</button>
+          <button type="button" id="resetViewBtn" class="btn btn-icon" title="Reset the camera">Reset view</button>
         </div>
+      </div>
 
-        <button class="convert-btn" id="convertBtn" disabled aria-disabled="true">Convert to Schematic</button>
+      <dl class="readout" id="readout">
+        <div><dt>Footprint</dt><dd class="mono" id="statDims">—</dd></div>
+        <div><dt>Blocks</dt><dd class="mono" id="statBlocks">—</dd></div>
+        <div><dt>Height</dt><dd class="mono" id="statHeight">—</dd></div>
+        <div><dt>Kinds</dt><dd class="mono" id="statKinds">—</dd></div>
+      </dl>
 
-        <div class="status" id="status" role="status" aria-live="polite"></div>
-
-        <div class="info-box">
-            <strong>Full 3D player model</strong>
-            Upload a skin file or fetch directly from any Minecraft username. Includes optional outer layer for authentic Minecraft-style shells. Compatible with Litematica, WorldEdit, and MCEdit.
+      <section class="materials" aria-labelledby="h-mats">
+        <h2 id="h-mats">Blocks it will use</h2>
+          <p class="hint hint-top">Every block in the finished statue. Drop one with the &times; and it re-picks the next closest.</p>
+        <div class="mat-scroll">
+          <table class="mat-table">
+            <thead><tr><th scope="col">Block</th><th scope="col">Count</th><th scope="col">Stacks</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+            <tbody id="matBody"><tr class="mat-empty"><td colspan="4">Load a skin to see what it takes to build.</td></tr></tbody>
+          </table>
         </div>
+      </section>
     </div>
+  </div>
+</main>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
-    <script src="script.js"></script>
+<footer class="footer">
+  <p>Built by Hybridious. Runs entirely in your browser — no skin ever leaves your machine except the username lookup.</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<script src="blocks.js"></script>
+<script src="color.js"></script>
+<script src="items.js"></script>
+<script src="model.js"></script>
+<script src="schematic.js"></script>
+<script src="viewer.js"></script>
+<script src="script.js"></script>
 </body>
 </html>
