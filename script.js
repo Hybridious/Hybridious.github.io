@@ -914,7 +914,7 @@
         const opts = {
             dataVersion: ver.data,
             name: state.name,
-            author: 'Skin to Statue',
+            author: 'iTwistin yo Statue',
             description: 'Statue of ' + state.name
         };
         try {
